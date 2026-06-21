@@ -43,29 +43,72 @@ feature uses information that would not exist 60 seconds before kickoff.
 5. **Live update** (`live.py`) folds played 2026 results into Elo, locks the real
    group points, and re-forecasts the remaining bracket.
 
-## Main commands
+## How to Run, Check, and Generate Bracket Diagrams
 
-Set up the environment, then run any of the targets below.
+Follow these steps to set up the environment, run the predictor module, perform testing, check baseline models, and output visual bracket diagrams (both text and PNG image format).
 
+### 1. Environment and Data Setup
+1.  **Virtual Environment & Dependencies**: Set up and activate the virtual environment, then install dependencies:
+    ```bash
+    python -m venv .venv
+    
+    # On Linux/macOS:
+    source .venv/bin/activate
+    
+    # On Windows (PowerShell):
+    .venv\Scripts\Activate.ps1
+    
+    # On Windows (CMD):
+    .venv\Scripts\activate.bat
+
+    pip install -e .[dev]
+    ```
+2.  **Dataset Dependency**: The model requires the Kaggle player ratings dataset to be placed under `data/raw/fifa/`:
+    *   Ensure the player CSVs (e.g., `players_17.csv` through `players_26.csv`) are located in `data/raw/fifa/`.
+    *   If using the filtered FIFA 23 dataset (`male_players_filtered_20230113.csv`), make sure it is duplicated across all those filenames.
+
+### 2. Run Unit and Integration Tests
+To execute the test suite and verify there is no data leakage, run:
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -e .[dev]
+pytest tests/
 ```
+All 12 tests (including match-level separation, temporal split checks, and model training tests) should pass.
 
+### 3. Run Model Comparison on 2022 World Cup
+To train all registered models (linear and XGBoost) along with baseline models (class-prior, Elo-only) on the 2022 tournament data, run:
 ```bash
-# Forecasting and backtests
-python -m src.worldcup.run            # backtest the 2018 and 2022 World Cups
-python -m src.worldcup.run_2026       # forecast the 48-team 2026 bracket
-python -m src.worldcup.live           # fold in played 2026 results, re-forecast
-python -m src.worldcup.defense_study  # the "does defence win titles" study
-
-# Checks
-pytest                                 # run the unit tests
+python -m src.worldcup.model_comparison --year 2022 --sims 10000
 ```
+This writes the comparison CSV to `_processed_outputs/worldcup/model_comparison_with_baselines_2022.csv`.
 
-The live update needs `FOOTBALL_DATA_API_KEY` in `.env`
-(copy `.env.example`); without it they fall back to the cached snapshot in
-`data/raw/footballdata_api/`.
+### 4. Generate the 2026 Forecast
+To run Monte Carlo tournament simulations (e.g., 20,000 iterations) for the 2026 World Cup, run:
+```bash
+python -m src.worldcup.run_2026 --sims 20000
+```
+This generates the expected group tables and predicted knockout brackets under `_processed_outputs/worldcup/`:
+*   `groups_2026.csv`: Final group standings.
+*   `simulation_2026.csv`: Advancement probabilities for all teams.
+*   `predictions_2026_bracket.csv`: Predictions for each knockout match.
+*   `bracket_2026.html`: Interactive vector bracket visualization.
+
+### 5. Generate and Display Bracket Diagrams (Console & Image)
+To view the predicted bracket directly in your console as a tree diagram and export a high-resolution PNG image, run the custom bracket drawer script:
+```bash
+python draw_bracket.py
+```
+This performs two actions:
+1.  **Console ASCII Tree**: Displays the bracket tree (Round of 32 down to the Champion) with clear connection branches directly in your terminal.
+2.  **High-Quality Diagram Image**: Uses Matplotlib to render a high-quality visual tournament tree with colored highlight nodes and saves it as:
+    `_processed_outputs/worldcup/bracket_2026.png`
+
+### 6. Live Update (Mid-Tournament, 2026)
+After group matches are played, you can fold in the real results and re-forecast the remaining bracket:
+```bash
+python -m src.worldcup.live
+```
+Note: The live update requires a `FOOTBALL_DATA_API_KEY` in `.env` (copy `.env.example` as a starting point); without it, the script falls back to the cached snapshot in `data/raw/footballdata_api/`.
+
 
 ## Data
 
